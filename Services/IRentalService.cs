@@ -8,6 +8,11 @@ public interface IRentalService
     Task<OperationResult> RentAsync(int movieId, int customerId);
     Task<OperationResult> ReturnAsync(int rentalId);
 
+    // Utilisateur connecté
+    Task<OperationResult> RentForUserAsync(int movieId, string userId);
+    Task<List<RentalHistoryVm>> GetMyRentalsAsync(string userId);
+    Task<RentalListItemVm?> GetDetailsAsync(int rentalId, string userId, bool isAdmin);
+
     Task<List<RentalListItemVm>> GetAllAsync();
     Task<List<Customer>> GetRentersAsync(int movieId);
 

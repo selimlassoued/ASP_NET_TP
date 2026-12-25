@@ -111,8 +111,6 @@ INNER JOIN [Genres] AS [g] ON [m].[GenreId] = [g].[Id]
 | 11 | `GetNeverRentedMoviesAsync` | Rental | Les Id loués sont lus d'abord, puis `!Contains` devient `NOT IN` |
 | 12 | `GetAverageRentalsPerCustomerAsync` | Rental | `Count` par client puis `AVG`, clients sans location compris |
 
-**Limite actuelle.** Rendre un film supprime sa ligne dans `Rentals` (choix du TP2/TP3). L'historique et les requêtes 9 à 12 ne voient donc que les locations en cours.
-
 ### Q4. Une requête sur deux contextes
 
 Un `join` LINQ doit être traduit par **un** contexte, qui a **une** connexion et **un** modèle. `RentalDbContext` ne connaît pas `Movie`. EF refuse d'ailleurs une requête qui mélange deux instances de contexte.
@@ -145,3 +143,18 @@ instance before a previous operation completed.
 ```
 
 Règle : un service ne doit jamais dépendre d'un service à durée de vie plus courte que la sienne. `ReviewRepository` peut être singleton, car il ne dépend que de `MongoClient`, conçu pour être partagé.
+
+## Partie II : Identity
+
+La partie II est rédigée dans le compte rendu : `Rapport/compte-rendu.html` (et `.pdf`), questions Q6 à Q11.
+
+| Sujet | Fichiers |
+|---|---|
+| Utilisateur et rôles | `Models/ApplicationUser.cs`, `Models/AppRoles.cs` |
+| Contexte et données initiales | `Data/AppIdentityDbContext.cs`, `Data/IdentitySeeder.cs` |
+| Inscription, connexion, déconnexion | `Areas/Identity/Pages/Account/` |
+| Lien compte / client (Q8) | `Services/CustomerAccountService.cs` |
+| Louer, Mes locations, Détails (Q10, Q11) | `Controllers/RentalController.cs`, `Services/RentalService.cs` |
+| Liste des utilisateurs | `Controllers/UserManagementController.cs` |
+
+`Rental.ReturnedAt` a été ajouté : un film rendu garde sa ligne, donc l'historique et les statistiques sont complets.

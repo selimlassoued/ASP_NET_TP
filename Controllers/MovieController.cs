@@ -1,11 +1,14 @@
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AspCoreFirstApp.Controllers;
 
+// Tout est réservé à l'admin, sauf les actions marquées [AllowAnonymous].
+[Authorize(Roles = AppRoles.Admin)]
 public class MovieController : Controller
 {
     private readonly IMovieService _movies;
@@ -24,6 +27,7 @@ public class MovieController : Controller
         _reviews = reviews;
     }
 
+    [AllowAnonymous]
     // GET /Movie?sortOrder=name_desc&page=2&pageSize=5
     public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
     {
@@ -38,6 +42,7 @@ public class MovieController : Controller
     }
 
     // ------------------------------------------------------------------ Details
+    [AllowAnonymous]
     public async Task<IActionResult> Details(int id)
     {
         var movie = await _movies.GetWithGenreAsync(id);
@@ -49,33 +54,19 @@ public class MovieController : Controller
         var vm = new MovieDetailsViewModel
         {
             Movie = movie,
-            Renters = await _rentals.GetRentersAsync(id),
+            // Le nom du locataire est une donnée personnelle : réservé à l'admin.
+            Renters = User.IsInRole(AppRoles.Admin) ? await _rentals.GetRentersAsync(id) : new List<Customer>(),
             Reviews = reviews.Reviews,
             AverageRating = reviews.Average,
             ReviewCount = reviews.Count,
             ReviewsAvailable = reviews.IsAvailable
         };
 
-        if (movie.IsAvailable)
-        {
-            vm.CustomerOptions = (await _customers.GetAllAsync())
-                .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
-                .ToList();
-        }
-
         return View(vm);
     }
 
-    // ------------------------------------------------------------------ Rent
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Rent(int id, int customerId)
-    {
-        ShowResult(await _rentals.RentAsync(id, customerId), "Film loué avec succès.");
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
     // ------------------------------------------------------------------ Avis
+    [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddReview(int movieId, string? author, int rating, string? comment,

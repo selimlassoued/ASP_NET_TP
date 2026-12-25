@@ -33,23 +33,28 @@
             {
                 <span class="badge bg-success mb-3">Disponible</span>
 
-                @* Bouton « Louer » affiché seulement si le film est disponible *@
-                <form asp-action="Rent" asp-route-id="@Model.Movie.Id" method="post" class="row g-2 align-items-center">
-                    <div class="col-auto">
-                        <select name="customerId" asp-items="Model.CustomerOptions" class="form-select" required>
-                            <option value="">-- Choisir un client --</option>
-                        </select>
-                    </div>
-                    <div class="col-auto">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <form asp-controller="Rental" asp-action="Louer" asp-route-movieId="@Model.Movie.Id" method="post">
                         <button type="submit" class="btn btn-success">Louer</button>
-                    </div>
-                </form>
+                    </form>
+                }
+                else
+                {
+                    <p class="mb-0">
+                        <a asp-area="Identity" asp-page="/Account/Login"
+                           asp-route-returnUrl="@Url.Action("Details", "Movie", new { id = Model.Movie.Id })">Connectez-vous</a>
+                        pour louer ce film.
+                    </p>
+                }
             }
             else
             {
                 <span class="badge bg-secondary mb-3">Loué</span>
 
                 @* ---------------- Locataires (SQL Server : CinemaRentalDb) ---------------- *@
+                @if (Model.Renters.Any())
+                {
                 <h5 class="mt-2">Loué par</h5>
                 <ul class="list-group list-group-flush">
                     @foreach (var c in Model.Renters)
@@ -59,6 +64,7 @@
                         </li>
                     }
                 </ul>
+                }
             }
         </div>
     </div>

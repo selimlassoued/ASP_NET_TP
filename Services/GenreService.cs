@@ -27,6 +27,18 @@ public class GenreService : IGenreService
         await _unitOfWork.SaveCatalogAsync();
     }
 
+    public Task<Genre?> GetByIdAsync(Guid id) => _genres.GetByIdAsync(id);
+
+    public async Task<bool> UpdateAsync(Guid id, string name)
+    {
+        var genre = await _genres.GetByIdAsync(id);
+        if (genre == null) return false;
+
+        genre.Name = name;
+        await _unitOfWork.SaveCatalogAsync();
+        return true;
+    }
+
     // 8. Vrai seulement si aucun film n'a ce genre.
     // Équivalent avec All : _movies.Query().AllAsync(m => m.GenreId != genreId)
     public async Task<bool> CanDeleteGenreAsync(Guid genreId) =>

@@ -7,6 +7,7 @@ public class RentalListItemVm
     public string MovieTitle { get; set; } = "";
     public string CustomerName { get; set; } = "";
     public DateTime RentedAt { get; set; }
+    public DateTime? ReturnedAt { get; set; }
 }
 
 // Historique d'un client.
@@ -15,6 +16,7 @@ public class RentalHistoryVm
     public int RentalId { get; set; }
     public string MovieTitle { get; set; } = "";
     public DateTime RentedAt { get; set; }
+    public DateTime? ReturnedAt { get; set; }
 }
 
 public class MostRentedMovieVm

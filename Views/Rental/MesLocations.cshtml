@@ -1,0 +1,36 @@
+@model List<RentalHistoryVm>
+
+@{
+    ViewData["Title"] = "Mes locations";
+}
+
+<h1 class="h3 mb-3">Mes locations</h1>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Vous n'avez encore loué aucun film.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Film</th><th>Loué le</th><th>Rendu le</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@r.MovieTitle</td>
+                    <td>@r.RentedAt.ToLocalTime().ToString("g")</td>
+                    <td>@(r.ReturnedAt?.ToLocalTime().ToString("g") ?? "en cours")</td>
+                    <td class="text-end">
+                        <a asp-action="Details" asp-route-id="@r.RentalId" class="btn btn-sm btn-outline-secondary">Détails</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

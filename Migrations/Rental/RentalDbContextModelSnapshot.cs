@@ -123,6 +123,9 @@ namespace AspCoreFirstApp.Migrations.Rental
                     b.Property<DateTime>("RentedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");

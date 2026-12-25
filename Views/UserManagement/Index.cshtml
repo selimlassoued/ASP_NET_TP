@@ -1,0 +1,23 @@
+@model List<UserListItemVm>
+
+@{
+    ViewData["Title"] = "Utilisateurs";
+}
+
+<h1 class="h3 mb-3">Utilisateurs</h1>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr><th>E-mail</th><th>Ville</th><th>N° client</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var u in Model)
+        {
+            <tr>
+                <td>@u.Email</td>
+                <td>@u.City</td>
+                <td>@(u.CustomerId?.ToString() ?? "-")</td>
+            </tr>
+        }
+    </tbody>
+</table>

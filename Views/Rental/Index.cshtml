@@ -21,6 +21,7 @@
             <th>Film</th>
             <th>Client</th>
             <th>Loué le</th>
+            <th>Rendu le</th>
             <th></th>
         </tr>
     </thead>
@@ -32,16 +33,20 @@
                 <td>@r.MovieTitle</td>
                 <td>@r.CustomerName</td>
                 <td>@r.RentedAt.ToLocalTime().ToString("g")</td>
+                <td>@(r.ReturnedAt?.ToLocalTime().ToString("g") ?? "en cours")</td>
                 <td class="text-end">
+                    @if (r.ReturnedAt == null)
+                    {
                     <form asp-action="Return" asp-route-id="@r.Id" method="post" class="d-inline">
                         <button type="submit" class="btn btn-sm btn-outline-success">Retour</button>
                     </form>
+                    }
                 </td>
             </tr>
         }
         @if (!Model.Any())
         {
-            <tr><td colspan="5" class="text-muted text-center">Aucune location en cours.</td></tr>
+            <tr><td colspan="6" class="text-muted text-center">Aucune location.</td></tr>
         }
     </tbody>
 </table>

@@ -10,16 +10,18 @@ public class RentalService : IRentalService
     private readonly IMovieRepository _movies;                  // base catalogue
     private readonly IGenericRepository<Rental> _rentals;       // base location
     private readonly IGenericRepository<Customer> _customers;   // base location
+    private readonly ICustomerAccountService _accounts;         // lien compte / client
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<RentalService> _logger;
 
     public RentalService(IMovieRepository movies, IGenericRepository<Rental> rentals,
-                         IGenericRepository<Customer> customers, IUnitOfWork unitOfWork,
-                         ILogger<RentalService> logger)
+                         IGenericRepository<Customer> customers, ICustomerAccountService accounts,
+                         IUnitOfWork unitOfWork, ILogger<RentalService> logger)
     {
         _movies = movies;
         _rentals = rentals;
         _customers = customers;
+        _accounts = accounts;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -67,13 +69,32 @@ public class RentalService : IRentalService
         return OperationResult.Ok();
     }
 
+    // Le client est créé ici s'il n'a pas pu l'être à l'inscription.
+    public async Task<OperationResult> RentForUserAsync(int movieId, string userId)
+    {
+        int customerId;
+        try
+        {
+            customerId = await _accounts.EnsureCustomerAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Client introuvable pour l'utilisateur connecté.");
+            return OperationResult.Fail("Votre fiche client n'a pas pu être créée. Réessayez dans un instant.");
+        }
+
+        return await RentAsync(movieId, customerId);
+    }
+
     public async Task<OperationResult> ReturnAsync(int rentalId)
     {
         var rental = await _rentals.GetByIdAsync(rentalId);
         if (rental == null)
             return OperationResult.Fail("Location introuvable.");
+        if (rental.ReturnedAt != null)
+            return OperationResult.Fail("Ce film a déjà été rendu.");
 
-        _rentals.Remove(rental);
+        rental.ReturnedAt = DateTime.UtcNow;        // la ligne est conservée pour l'historique
         await _unitOfWork.SaveRentalAsync();
 
         try
@@ -88,12 +109,7 @@ public class RentalService : IRentalService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Échec de la remise en disponibilité, compensation.");
-            await _rentals.AddAsync(new Rental
-            {
-                MovieId = rental.MovieId,
-                CustomerId = rental.CustomerId,
-                RentedAt = rental.RentedAt
-            });
+            rental.ReturnedAt = null;
             await _unitOfWork.SaveRentalAsync();
             return OperationResult.Fail("Le retour n'a pas pu être enregistré.");
         }
@@ -111,18 +127,35 @@ public class RentalService : IRentalService
 
         var titles = await GetTitlesAsync(rentals.Select(r => r.MovieId));
 
-        return rentals.Select(r => new RentalListItemVm
-        {
-            Id = r.Id,
-            MovieTitle = TitleOf(titles, r.MovieId),
-            CustomerName = r.Customer?.Name ?? "",
-            RentedAt = r.RentedAt
-        }).ToList();
+        return rentals.Select(r => ToListItem(r, titles)).ToList();
     }
 
+    public async Task<List<RentalHistoryVm>> GetMyRentalsAsync(string userId)
+    {
+        var customerId = await _accounts.GetCustomerIdAsync(userId);
+        return customerId == null ? new List<RentalHistoryVm>() : await GetRentalHistoryAsync(customerId.Value);
+    }
+
+    // Contrôle de propriété : un client ne voit que ses locations, un admin les voit toutes.
+    // Null dans les deux cas « n'existe pas » et « pas à vous » : on ne révèle pas lequel.
+    public async Task<RentalListItemVm?> GetDetailsAsync(int rentalId, string userId, bool isAdmin)
+    {
+        var rental = await _rentals.Query()
+            .Include(r => r.Customer)
+            .FirstOrDefaultAsync(r => r.Id == rentalId);
+        if (rental == null)
+            return null;
+
+        if (!isAdmin && rental.CustomerId != await _accounts.GetCustomerIdAsync(userId))
+            return null;
+
+        return ToListItem(rental, await GetTitlesAsync(new[] { rental.MovieId }));
+    }
+
+    // Client qui a le film en ce moment
     public Task<List<Customer>> GetRentersAsync(int movieId) =>
         _rentals.Query()
-                .Where(r => r.MovieId == movieId)
+                .Where(r => r.MovieId == movieId && r.ReturnedAt == null)
                 .Select(r => r.Customer!)
                 .Distinct()
                 .ToListAsync();
@@ -197,9 +230,19 @@ public class RentalService : IRentalService
         {
             RentalId = r.Id,
             MovieTitle = TitleOf(titles, r.MovieId),
-            RentedAt = r.RentedAt
+            RentedAt = r.RentedAt,
+            ReturnedAt = r.ReturnedAt
         }).ToList();
     }
+
+    private static RentalListItemVm ToListItem(Rental r, Dictionary<int, string> titles) => new()
+    {
+        Id = r.Id,
+        MovieTitle = TitleOf(titles, r.MovieId),
+        CustomerName = r.Customer?.Name ?? "",
+        RentedAt = r.RentedAt,
+        ReturnedAt = r.ReturnedAt
+    };
 
     // Une seule requête pour tous les titres (WHERE Id IN ...), jamais une par location (N+1).
     private Task<Dictionary<int, string>> GetTitlesAsync(IEnumerable<int> movieIds)

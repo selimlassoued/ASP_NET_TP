@@ -10,4 +10,7 @@ public class Rental
     public Customer? Customer { get; set; }
 
     public DateTime RentedAt { get; set; }
+
+    // Null tant que le film n'est pas rendu.
+    public DateTime? ReturnedAt { get; set; }
 }

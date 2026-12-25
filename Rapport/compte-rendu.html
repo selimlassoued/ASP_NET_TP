@@ -16,7 +16,7 @@
   table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.5pt; }
   th, td { border: 1px solid #c3cad4; padding: 1.3mm 2mm; text-align: left; vertical-align: top; }
   th { background: #eaeff7; }
-  tr, figure, pre { break-inside: avoid; }
+  table, tr, figure, pre { break-inside: avoid; }
   code { font-family: Consolas, monospace; font-size: 9.3pt; }
   pre { background: #f5f7fa; border: 1px solid #d9dfe7; padding: 2.5mm; font: 8.5pt/1.4 Consolas, monospace; white-space: pre-wrap; margin: 1.5mm 0 3mm; }
   mark { background: #ffe69a; }
@@ -109,7 +109,81 @@ INNER JOIN [Genres] AS [g] ON [m].[GenreId] = [g].[Id]</pre>
 instance before a previous operation completed.</pre>
 
 <h2>II. Identity : utilisateurs, rôles et autorisation</h2>
-<p class="todo">À compléter pendant la partie II : Q6 à Q11, tables AspNet* et colonne City.</p>
+
+<h3>Q6. Où placer Identity ?</h3>
+<p>Dans un troisième contexte dédié, <code>AppIdentityDbContext</code>, avec sa propre base <code>CinemaIdentityDb</code>. Chaque contexte garde ainsi une seule responsabilité : le catalogue décrit les films, le contexte de location gère les clients et leurs locations, et le contexte Identity gère les comptes et les mots de passe. Les données sensibles sont isolées, et les migrations d'Identity n'affectent pas les autres bases. En contrepartie, le lien entre un compte et son client n'est pas garanti par la base.</p>
+<p><code>ApplicationUser.CustomerId</code> est donc une référence logique, sans clé étrangère : SQL Server ne permet pas de contrainte entre deux bases.</p>
+
+<h3>Tables créées</h3>
+<pre>AspNetRoleClaims   AspNetRoles       AspNetUserClaims   AspNetUserLogins
+AspNetUserRoles    AspNetUsers       AspNetUserTokens   __EFMigrationsHistory
+
+AspNetUsers :
+COLUMN_NAME   DATA_TYPE   MaxLen   IS_NULLABLE
+<mark>City          nvarchar    100      NO</mark>
+CustomerId    int                  YES
+Email         nvarchar    256      YES</pre>
+
+<h3>Q7. Inverser UseAuthentication() et UseAuthorization()</h3>
+<p>Test avec l'ordre inversé : la connexion réussit et le nom de l'administrateur s'affiche sur l'accueil, mais <code>/UserManagement</code> le renvoie toujours vers la page de connexion (302). L'autorisation s'exécute avant que le cookie soit lu : pour elle, l'utilisateur est encore anonyme. L'accueil n'exige aucun droit, donc la page s'affiche après l'authentification, avec le bon nom.</p>
+
+<h3>Q8. Deux écritures dans deux bases</h3>
+<p>Si la seconde écriture échoue, aucune transaction ne l'annule : le compte existe sans client. Deux stratégies :</p>
+<ul>
+  <li><strong>Compensation :</strong> supprimer le compte si le client n'a pas pu être créé. L'utilisateur doit se réinscrire, et la suppression peut elle-même échouer.</li>
+  <li><strong>Création paresseuse :</strong> garder le compte et créer le client à la première location.</li>
+</ul>
+<p><strong>Stratégie retenue : la création paresseuse</strong>, plus robuste car une panne se répare toute seule. L'inscription essaie de créer le client. En cas d'échec, <code>EnsureCustomerAsync</code> le crée à la première location. Test avec la base des clients indisponible :</p>
+<table>
+  <tr><th>Étape</th><th>Résultat</th></tr>
+  <tr><td>Inscription pendant la panne</td><td>Compte créé et connecté, <code>CustomerId</code> vide</td></tr>
+  <tr><td>Location pendant la panne</td><td>« Votre fiche client n'a pas pu être créée. Réessayez dans un instant. »</td></tr>
+  <tr><td>Location après la panne</td><td>Client créé, <code>CustomerId</code> rempli, film loué</td></tr>
+</table>
+
+<h3>Compte administrateur</h3>
+<p>Les rôles et l'administrateur sont créés au démarrage par <code>IdentitySeeder</code>. Son mot de passe est dans les User Secrets, donc hors du projet et du dépôt Git :</p>
+<pre>dotnet user-secrets set "Admin:Password" "..."      // enregistrement
+var password = configuration["Admin:Password"];     // lecture dans IdentitySeeder</pre>
+
+<h3>Q9. Non connecté ou sans le bon rôle</h3>
+<table>
+  <tr><th>Accès à <code>/Genre/Create</code></th><th>Réponse observée</th></tr>
+  <tr><td>Anonyme</td><td>302 vers <code>/Identity/Account/Login?ReturnUrl=%2FGenre%2FCreate</code></td></tr>
+  <tr><td>Client connecté</td><td>302 vers <code>/Identity/Account/AccessDenied?ReturnUrl=%2FGenre%2FCreate</code></td></tr>
+  <tr><td>Administrateur</td><td>200</td></tr>
+</table>
+<p>Le premier cas correspond à un 401 (« qui êtes-vous ? »), le second à un 403 (« vous n'avez pas le droit »). Avec l'authentification par cookie, ASP.NET Core remplace ces codes par des redirections.</p>
+
+<h3>Q10. Deux clients louent le même film</h3>
+<ol>
+  <li>A lit le film : <code>IsAvailable = true</code>.</li>
+  <li>B lit le film : <code>IsAvailable = true</code>.</li>
+  <li>A enregistre <code>IsAvailable = false</code> et crée sa location.</li>
+  <li>B fait de même : le film est loué deux fois.</li>
+</ol>
+<p><strong>Protection :</strong> <code>[ConcurrencyCheck]</code> sur <code>Movie.IsAvailable</code>. EF ajoute la valeur lue au départ dans le <code>WHERE</code> :</p>
+<pre>UPDATE [Movies] SET [IsAvailable] = @p0
+OUTPUT 1
+WHERE [Id] = @p1 <mark>AND [IsAvailable] = @p2</mark>;</pre>
+<p>Pour B, aucune ligne ne correspond plus. EF lève <code>DbUpdateConcurrencyException</code>, le service l'intercepte, aucune location n'est créée et B voit « Ce film vient d'être loué par quelqu'un d'autre ».</p>
+<table>
+  <tr><th>4 clients en même temps, 5 essais</th><th>Locations créées à chaque essai</th></tr>
+  <tr><td>Sans protection</td><td>4, 3, 3, 4, 1</td></tr>
+  <tr><td>Avec <code>[ConcurrencyCheck]</code></td><td>1, 1, 1, 1, 1</td></tr>
+</table>
+
+<h3>Q11. Lire la location d'un autre client</h3>
+<p>Sans contrôle, un client connecté obtient la location d'un autre (code 200, avec son nom) en changeant le numéro dans <code>/Rental/Details/{id}</code>. Cette vulnérabilité s'appelle <strong>IDOR</strong> (<em>Insecure Direct Object Reference</em>), dans la catégorie OWASP <em>Broken Access Control</em>. <code>[Authorize]</code> ne suffit pas : il vérifie que l'utilisateur est connecté, pas que la donnée lui appartient.</p>
+<p>La correction est dans <code>RentalService</code> :</p>
+<pre>if (!isAdmin &amp;&amp; rental.CustomerId != await _accounts.GetCustomerIdAsync(userId))
+    return null;      // le contrôleur répond 404</pre>
+<table>
+  <tr><th>Après correction</th><th>Réponse</th></tr>
+  <tr><td>Propriétaire</td><td>200</td></tr>
+  <tr><td>Autre client</td><td>404 : on ne révèle pas que la location existe</td></tr>
+  <tr><td>Administrateur</td><td>200</td></tr>
+</table>
 
 <h2>III. Scénario déroulé</h2>
 <p class="todo">À compléter : une capture ou une trace pour chacun des 8 scénarios.</p>
@@ -119,6 +193,8 @@ instance before a previous operation completed.</pre>
   <tr><th>Problème</th><th>Cause</th><th>Solution</th></tr>
   <tr><td>L'application ne démarre pas avec le repository générique</td><td><code>DbContext</code> n'est pas enregistré, et il y a deux contextes</td><td>Le repository choisit le contexte qui contient l'entité (Q1)</td></tr>
   <tr><td>La vue <code>/Linq</code> ne compile pas (erreur RZ3906)</td><td>Une variable nommée <code>page</code> : Razor lit <code>@page</code> comme une directive</td><td>Variable renommée <code>available</code></td></tr>
+  <tr><td>L'historique ne montrait que les locations en cours</td><td>Rendre un film supprimait la ligne dans <code>Rentals</code></td><td>Colonne <code>ReturnedAt</code> ajoutée : la ligne est conservée</td></tr>
+  <tr><td>Erreur 500 après connexion avec une adresse de retour externe</td><td><code>LocalRedirect</code> refuse une adresse hors du site en levant une exception</td><td>Vérification avec <code>Url.IsLocalUrl</code>, sinon retour à l'accueil</td></tr>
 </table>
 
 </body>

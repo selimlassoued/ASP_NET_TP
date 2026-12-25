@@ -1,0 +1,18 @@
+@model RentalListItemVm
+
+@{
+    ViewData["Title"] = "Location";
+}
+
+<h1 class="h3">Location n° @Model.Id</h1>
+<dl class="row">
+    <dt class="col-sm-2">Film</dt>
+    <dd class="col-sm-10">@Model.MovieTitle</dd>
+    <dt class="col-sm-2">Client</dt>
+    <dd class="col-sm-10">@Model.CustomerName</dd>
+    <dt class="col-sm-2">Loué le</dt>
+    <dd class="col-sm-10">@Model.RentedAt.ToLocalTime().ToString("g")</dd>
+    <dt class="col-sm-2">Rendu le</dt>
+    <dd class="col-sm-10">@(Model.ReturnedAt?.ToLocalTime().ToString("g") ?? "en cours")</dd>
+</dl>
+<a asp-action="MesLocations" class="btn btn-secondary">Mes locations</a>

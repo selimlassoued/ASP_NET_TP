@@ -17,6 +17,8 @@ public class Movie
     public Genre? Genre { get; set; }
 
 
+    // Vérifié dans le WHERE de chaque UPDATE : empêche de louer deux fois le même film.
+    [ConcurrencyCheck]
     [Display(Name = "Disponible")]
     public bool IsAvailable { get; set; } = true;
 }

@@ -67,7 +67,7 @@ public class MovieService : IMovieService
     public async Task<OperationResult> DeleteAsync(int id)
     {
         // Rental.MovieId est une référence logique : la base ne peut pas bloquer la suppression.
-        if (await _rentals.Query().AnyAsync(r => r.MovieId == id))
+        if (await _rentals.Query().AnyAsync(r => r.MovieId == id && r.ReturnedAt == null))
             return OperationResult.Fail("Ce film est en cours de location : il ne peut pas être supprimé.");
 
         var movie = await _movies.GetByIdAsync(id);

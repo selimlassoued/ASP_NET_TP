@@ -22,10 +22,6 @@ namespace AspCoreFirstApp.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
 
-            mb.Entity<Movie>()
-                .Property(m => m.IsAvailable)
-                .IsConcurrencyToken();
-
             var path = FindSeedFile("genres.json");
             var genres = JsonSerializer.Deserialize<List<Genre>>(
                              File.ReadAllText(path),

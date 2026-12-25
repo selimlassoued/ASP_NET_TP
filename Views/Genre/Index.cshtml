@@ -6,9 +6,10 @@
 
 <h1>Genres</h1>
 
-<p>
-    <a asp-action="Create">Create new genre</a>
-</p>
+@if (User.IsInRole(AppRoles.Admin))
+{
+    <p><a asp-action="Create">Create new genre</a></p>
+}
 
 @if (TempData["Error"] is string error)
 {
@@ -30,10 +31,14 @@
             <td>@genre.Id</td>
             <td>@genre.Name</td>
             <td class="text-end">
-                <form asp-action="Delete" asp-route-id="@genre.Id" method="post"
+                @if (User.IsInRole(AppRoles.Admin))
+                {
+                <a asp-action="Edit" asp-route-id="@genre.Id" class="btn btn-sm btn-outline-primary">Modifier</a>
+                <form class="d-inline" asp-action="Delete" asp-route-id="@genre.Id" method="post"
                       onsubmit="return confirm('Supprimer ce genre ?');">
                     <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
                 </form>
+                }
             </td>
         </tr>
     }
