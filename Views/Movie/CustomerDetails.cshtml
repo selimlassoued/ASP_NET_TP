@@ -1,0 +1,28 @@
+@model AspCoreFirstApp.Models.Customer
+
+@{
+    ViewData["Title"] = "Détails du client";
+}
+
+<div class="container my-4" style="max-width: 600px;">
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h2 class="h4 mb-0">Détails du client</h2>
+        </div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">ID</dt>
+                <dd class="col-sm-8">@Model.Id</dd>
+
+                <dt class="col-sm-4">Nom</dt>
+                <dd class="col-sm-8">@Model.Name</dd>
+
+                <dt class="col-sm-4">Email</dt>
+                <dd class="col-sm-8">@Model.Email</dd>
+
+                <dt class="col-sm-4">Abonnement</dt>
+                <dd class="col-sm-8">@Model.MembershipType?.Name (@Model.MembershipType?.DiscountPercent %)</dd>
+            </dl>
+        </div>
+    </div>
+</div>

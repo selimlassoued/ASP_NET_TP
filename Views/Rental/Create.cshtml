@@ -1,0 +1,32 @@
+@model AspCoreFirstApp.Models.Rental
+
+@{
+    ViewData["Title"] = "Nouvelle location";
+}
+
+<h1 class="h3">Nouvelle location</h1>
+<hr />
+<div class="row">
+    <div class="col-md-5">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="MovieId" class="form-label">Film (disponible)</label>
+                <select asp-for="MovieId" asp-items="ViewBag.MovieId" class="form-select">
+                    <option value="">-- Choisir un film --</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="CustomerId" class="form-label">Client</label>
+                <select asp-for="CustomerId" asp-items="ViewBag.CustomerId" class="form-select">
+                    <option value="">-- Choisir un client --</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Louer</button>
+            <a asp-action="Index" class="btn btn-secondary">Retour</a>
+        </form>
+    </div>
+</div>

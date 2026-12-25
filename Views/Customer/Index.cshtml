@@ -1,0 +1,43 @@
+@model List<AspCoreFirstApp.ViewModel.CustomerListItemViewModel>
+
+@{
+    ViewData["Title"] = "Clients";
+    var mode = (string)ViewBag.Mode;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Clients</h1>
+    <a asp-action="Create" class="btn btn-primary">Nouveau client</a>
+</div>
+
+<div class="btn-group mb-3">
+    <a asp-action="Index" asp-route-mode="include"
+       class="btn btn-sm @(mode == "select" ? "btn-outline-secondary" : "btn-secondary")">Méthode 1 : Include</a>
+    <a asp-action="Index" asp-route-mode="select"
+       class="btn btn-sm @(mode == "select" ? "btn-secondary" : "btn-outline-secondary")">Méthode 2 : Select (ViewModel)</a>
+</div>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Email</th>
+            <th>Abonnement</th>
+            <th>Remise</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td>@c.Email</td>
+                <td>@c.MembershipName</td>
+                <td>@c.DiscountPercent %</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h2 class="h5 mt-4">SQL généré par EF Core (ToQueryString)</h2>
+<pre class="bg-light border p-3"><code>@ViewBag.Sql</code></pre>

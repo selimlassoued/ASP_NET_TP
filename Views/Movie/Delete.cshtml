@@ -1,0 +1,28 @@
+@model AspCoreFirstApp.Models.Movie
+
+@{
+    ViewData["Title"] = "Supprimer le film";
+}
+
+<h1 class="h3">Supprimer le film</h1>
+<div class="alert alert-warning">Voulez-vous vraiment supprimer ce film ?</div>
+
+<dl class="row">
+    <dt class="col-sm-2">@Html.DisplayNameFor(m => m.Id)</dt>
+    <dd class="col-sm-10">@Model.Id</dd>
+
+    <dt class="col-sm-2">@Html.DisplayNameFor(m => m.Name)</dt>
+    <dd class="col-sm-10">@Model.Name</dd>
+
+    <dt class="col-sm-2">@Html.DisplayNameFor(m => m.GenreId)</dt>
+    <dd class="col-sm-10">@Model.Genre?.Name</dd>
+
+    <dt class="col-sm-2">@Html.DisplayNameFor(m => m.IsAvailable)</dt>
+    <dd class="col-sm-10">@(Model.IsAvailable ? "Oui" : "Non")</dd>
+</dl>
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="Id" />
+    <button type="submit" class="btn btn-danger">Supprimer</button>
+    <a asp-action="Index" class="btn btn-secondary">Annuler</a>
+</form>
