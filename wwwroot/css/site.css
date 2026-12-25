@@ -1,5 +1,27 @@
+/* ---------- Couleurs ----------
+   Pour changer le thème, il suffit de modifier ces variables. */
+:root {
+  --encre: #1b2333;        /* menu et titres */
+  --dore: #f2b93b;         /* page active */
+  --bleu: #2f55a4;         /* boutons et liens */
+  --bleu-fonce: #24438a;
+  --fond: #f4f5f8;
+  --bordure: #dde1e9;
+
+  /* Variables de Bootstrap */
+  --bs-body-color: #2a3140;
+  --bs-border-color: var(--bordure);
+  --bs-primary: #2f55a4;
+  --bs-primary-rgb: 47, 85, 164;
+  --bs-link-color: #2f55a4;
+  --bs-link-hover-color: #24438a;
+  --bs-link-color-rgb: 47, 85, 164;
+  --bs-link-hover-color-rgb: 36, 67, 138;
+}
+
+/* ---------- Page ---------- */
 html {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 @media (min-width: 768px) {
@@ -8,24 +30,155 @@ html {
   }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
-}
-
+/* Le pied de page reste en bas, même si la page est courte. */
 body {
-  margin-bottom: 60px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--fond);
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+main {
+  padding-top: 1rem;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+h1, h2 {
+  color: var(--encre);
+}
+
+main h1,
+main h1.h3 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1.25rem;
+}
+
+/* ---------- Menu ---------- */
+.menu {
+  background: var(--encre);
+  border-bottom: 3px solid var(--dore);
+  --bs-navbar-color: rgba(255, 255, 255, .8);
+}
+
+.menu .navbar-brand {
+  font-weight: 600;
+}
+
+.menu .nav-link {
+  white-space: nowrap;
+}
+
+/* E-mail de la personne connectée : coupé par « … » s'il est trop long */
+.menu .navbar-text {
+  display: block;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu .nav-link.active {
+  color: var(--dore);
+}
+
+/* ---------- Cartes : tableaux, formulaires et fiches ---------- */
+main > .table,
+.form-card,
+.fiche {
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: .6rem;
+}
+
+main > .table {
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: #f8f9fc;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+
+main > .table th,
+main > .table td {
+  padding: .75rem 1rem;
+}
+
+main > .table th {
+  background: #eceff5;
+  color: var(--encre);
+  font-weight: 600;
+}
+
+main > .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.form-card {
+  max-width: 32rem;
+  padding: 1.5rem;
+}
+
+.fiche {
+  max-width: 42rem;
+  margin: 0 0 1.25rem;
+  padding: 1.25rem .5rem .5rem;
+}
+
+.form-label {
+  font-weight: 500;
+}
+
+.card {
+  border-radius: .6rem;
+  overflow: hidden;
+}
+
+/* Sur téléphone, un tableau trop large défile dans sa carte. */
+@media (max-width: 767px) {
+  main > .table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* ---------- Boutons et badges ---------- */
+.btn-primary {
+  --bs-btn-bg: var(--bleu);
+  --bs-btn-border-color: var(--bleu);
+  --bs-btn-hover-bg: var(--bleu-fonce);
+  --bs-btn-hover-border-color: var(--bleu-fonce);
+  --bs-btn-active-bg: var(--bleu-fonce);
+  --bs-btn-active-border-color: var(--bleu-fonce);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--bleu);
+  --bs-btn-border-color: var(--bleu);
+  --bs-btn-hover-bg: var(--bleu);
+  --bs-btn-hover-border-color: var(--bleu);
+  --bs-btn-active-bg: var(--bleu);
+  --bs-btn-active-border-color: var(--bleu);
+}
+
+.badge {
+  font-weight: 500;
+  padding: .4em .75em;
+}
+
+/* Contour visible quand on navigue au clavier */
+.btn:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--bleu);
+  box-shadow: 0 0 0 .2rem rgba(47, 85, 164, .3);
+}
+
+.menu .nav-link:focus-visible {
+  box-shadow: 0 0 0 .15rem var(--dore);
+}
+
+/* ---------- Code SQL ---------- */
+pre {
+  border-radius: .6rem;
 }

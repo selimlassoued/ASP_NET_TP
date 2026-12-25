@@ -6,17 +6,17 @@
         </li>
         <li class="nav-item">
             <form asp-area="Identity" asp-page="/Account/Logout" method="post">
-                <button type="submit" class="nav-link btn btn-link text-dark">Déconnexion</button>
+                <button type="submit" class="nav-link btn btn-link">Déconnexion</button>
             </form>
         </li>
     }
     else
     {
         <li class="nav-item">
-            <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Register">Inscription</a>
+            <a class="nav-link" asp-area="Identity" asp-page="/Account/Register">Inscription</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">Connexion</a>
+            <a class="nav-link" asp-area="Identity" asp-page="/Account/Login">Connexion</a>
         </li>
     }
 </ul>

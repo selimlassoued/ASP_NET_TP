@@ -1,4 +1,9 @@
-﻿<!DOCTYPE html>
+﻿@{
+    // Ajoute la classe "active" au lien de la page en cours
+    var current = $"{ViewContext.RouteData.Values["controller"]}/{ViewContext.RouteData.Values["action"]}";
+    string Active(params string[] pages) => pages.Any(p => current.StartsWith(p)) ? "active" : "";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -11,47 +16,47 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
+        <nav class="navbar navbar-expand-xl navbar-dark menu mb-3">
+            <div class="container">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">AspCoreFirstApp</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                <div class="navbar-collapse collapse justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link @Active("Home/Index")" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Movie" asp-action="Index">Films</a>
+                            <a class="nav-link @Active("Movie/")" asp-area="" asp-controller="Movie" asp-action="Index">Films</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Genre" asp-action="Index">Genres</a>
+                            <a class="nav-link @Active("Genre/")" asp-area="" asp-controller="Genre" asp-action="Index">Genres</a>
                         </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Rental" asp-action="MesLocations">Mes locations</a>
+                                <a class="nav-link @Active("Rental/MesLocations", "Rental/Details")" asp-area="" asp-controller="Rental" asp-action="MesLocations">Mes locations</a>
                             </li>
                         }
                         @if (User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Customer" asp-action="Index">Clients</a>
+                                <a class="nav-link @Active("Customer/")" asp-area="" asp-controller="Customer" asp-action="Index">Clients</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Rental" asp-action="Index">Locations</a>
+                                <a class="nav-link @Active("Rental/Index", "Rental/Create")" asp-area="" asp-controller="Rental" asp-action="Index">Locations</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Linq" asp-action="Index">LINQ</a>
+                                <a class="nav-link @Active("Linq/")" asp-area="" asp-controller="Linq" asp-action="Index">LINQ</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="UserManagement" asp-action="Index">Utilisateurs</a>
+                                <a class="nav-link @Active("UserManagement/")" asp-area="" asp-controller="UserManagement" asp-action="Index">Utilisateurs</a>
                             </li>
                         }
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link @Active("Home/Privacy")" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
                     </ul>
                     <partial name="_LoginPartial" />

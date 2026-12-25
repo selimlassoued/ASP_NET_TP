@@ -158,3 +158,7 @@ La partie II est rédigée dans le compte rendu : `Rapport/compte-rendu.html` (e
 | Liste des utilisateurs | `Controllers/UserManagementController.cs` |
 
 `Rental.ReturnedAt` a été ajouté : un film rendu garde sa ligne, donc l'historique et les statistiques sont complets.
+
+## Partie III : scénario
+
+Les 8 scénarios sont dans la section III du compte rendu, avec les captures dans `Rapport/captures/` (02 à 10).

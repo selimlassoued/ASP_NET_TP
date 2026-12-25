@@ -22,9 +22,10 @@
   mark { background: #ffe69a; }
   figure { margin: 3mm 0; }
   figure img { width: 100%; border: 1px solid #c3cad4; }
-  figure.haut img { aspect-ratio: 1200 / 1130; object-fit: cover; object-position: top; }
+  figure.haut img { width: 82%; }
   figcaption { font-size: 9pt; color: #55606e; }
-  .todo { border: 1px dashed #b06a00; color: #7a4a00; padding: 2.5mm; }
+  figure.capture img { width: 76%; display: block; }
+  figure.extrait img { aspect-ratio: 1800 / 510; object-fit: cover; object-position: top; }
 </style>
 </head>
 <body>
@@ -36,6 +37,15 @@ Dépôt Git : https://github.com/selimlassoued/ASP_NET_TP</p>
 <h2>I. Architecture, repositories et LINQ</h2>
 
 <p>L'application suit la règle <strong>Controller → Service → Repository → DbContext</strong>. Aucun contrôleur ni service ne référence un <code>DbContext</code>. Le <code>CatalogDbContext</code> du sujet s'appelle ici <code>ApplicationDbContext</code>, nom conservé depuis le TP2.</p>
+
+<table>
+  <tr><th>Dossier</th><th>Rôle</th><th>Exemples</th></tr>
+  <tr><td><code>Controllers/</code></td><td>Reçoit la requête HTTP et choisit la vue</td><td><code>MovieController</code>, <code>RentalController</code></td></tr>
+  <tr><td><code>Services/</code></td><td>Règles métier et requêtes LINQ</td><td><code>MovieService</code>, <code>RentalService</code></td></tr>
+  <tr><td><code>Repositories/</code></td><td>Accès aux données</td><td><code>GenericRepository&lt;T&gt;</code>, <code>MovieRepository</code>, <code>ReviewRepository</code>, <code>UnitOfWork</code></td></tr>
+  <tr><td><code>Data/</code></td><td>Contextes EF Core et données initiales</td><td><code>ApplicationDbContext</code>, <code>RentalDbContext</code>, <code>AppIdentityDbContext</code></td></tr>
+  <tr><td><code>Models/</code>, <code>ViewModel/</code></td><td>Entités, et données préparées pour les vues</td><td><code>Movie</code>, <code>MovieListItemVm</code></td></tr>
+</table>
 
 <h3>Q1. Pourquoi une InvalidOperationException ?</h3>
 <p>Avec un constructeur <code>GenericRepository(DbContext context)</code>, l'application s'arrête au démarrage :</p>
@@ -114,15 +124,20 @@ instance before a previous operation completed.</pre>
 <p>Dans un troisième contexte dédié, <code>AppIdentityDbContext</code>, avec sa propre base <code>CinemaIdentityDb</code>. Chaque contexte garde ainsi une seule responsabilité : le catalogue décrit les films, le contexte de location gère les clients et leurs locations, et le contexte Identity gère les comptes et les mots de passe. Les données sensibles sont isolées, et les migrations d'Identity n'affectent pas les autres bases. En contrepartie, le lien entre un compte et son client n'est pas garanti par la base.</p>
 <p><code>ApplicationUser.CustomerId</code> est donc une référence logique, sans clé étrangère : SQL Server ne permet pas de contrainte entre deux bases.</p>
 
-<h3>Tables créées</h3>
-<pre>AspNetRoleClaims   AspNetRoles       AspNetUserClaims   AspNetUserLogins
-AspNetUserRoles    AspNetUsers       AspNetUserTokens   __EFMigrationsHistory
+<h3>Tables créées et colonne City</h3>
+<figure class="capture"><img src="captures/11-tables-identity.png" alt="Tables AspNet et colonnes de AspNetUsers">
+<figcaption>Tables de <code>CinemaIdentityDb</code> après la migration <code>InitialIdentity</code>, et colonnes de <code>AspNetUsers</code>.</figcaption></figure>
 
-AspNetUsers :
-COLUMN_NAME   DATA_TYPE   MaxLen   IS_NULLABLE
-<mark>City          nvarchar    100      NO</mark>
-CustomerId    int                  YES
-Email         nvarchar    256      YES</pre>
+<h3>Règle de mot de passe</h3>
+<pre>builder.Services.Configure&lt;IdentityOptions&gt;(o =&gt;
+{
+    o.Password.RequiredLength = 8;
+    o.Password.RequireDigit = true;
+    o.Password.RequireUppercase = true;
+    o.Password.RequireLowercase = true;
+    o.Password.RequireNonAlphanumeric = false;
+});</pre>
+<p>Une inscription avec le mot de passe <code>abc</code> est refusée : il doit contenir au moins 8 caractères, un chiffre et une majuscule.</p>
 
 <h3>Q7. Inverser UseAuthentication() et UseAuthorization()</h3>
 <p>Test avec l'ordre inversé : la connexion réussit et le nom de l'administrateur s'affiche sur l'accueil, mais <code>/UserManagement</code> le renvoie toujours vers la page de connexion (302). L'autorisation s'exécute avant que le cookie soit lu : pour elle, l'utilisateur est encore anonyme. L'accueil n'exige aucun droit, donc la page s'affiche après l'authentification, avec le bon nom.</p>
@@ -146,6 +161,19 @@ Email         nvarchar    256      YES</pre>
 <pre>dotnet user-secrets set "Admin:Password" "..."      // enregistrement
 var password = configuration["Admin:Password"];     // lecture dans IdentitySeeder</pre>
 
+<h3>Règles d'accès testées</h3>
+<p>Les contrôleurs <code>Movie</code> et <code>Genre</code> sont réservés à l'administrateur avec <code>[Authorize(Roles = AppRoles.Admin)]</code>. Seules les pages publiques portent <code>[AllowAnonymous]</code>. <code>RentalController</code> porte <code>[Authorize]</code>.</p>
+<table>
+  <tr><th>Page ou action</th><th>Anonyme</th><th>Client</th><th>Admin</th></tr>
+  <tr><td>Liste et détails des films</td><td>200</td><td>200</td><td>200</td></tr>
+  <tr><td>Créer, modifier, supprimer un film</td><td>Connexion</td><td>Accès refusé</td><td>200</td></tr>
+  <tr><td>Créer, modifier un genre</td><td>Connexion</td><td>Accès refusé</td><td>200</td></tr>
+  <tr><td><code>POST /Rental/Louer/{movieId}</code></td><td>Connexion</td><td>Film loué</td><td>Film loué</td></tr>
+  <tr><td>Mes locations</td><td>Connexion</td><td>200</td><td>200</td></tr>
+  <tr><td>Liste des utilisateurs</td><td>Connexion</td><td>Accès refusé</td><td>200</td></tr>
+</table>
+<p>« Connexion » et « Accès refusé » sont des redirections 302. Les suppressions envoyées directement en POST, sans passer par le bouton, sont aussi bloquées pour un anonyme et pour un client.</p>
+
 <h3>Q9. Non connecté ou sans le bon rôle</h3>
 <table>
   <tr><th>Accès à <code>/Genre/Create</code></th><th>Réponse observée</th></tr>
@@ -154,6 +182,23 @@ var password = configuration["Admin:Password"];     // lecture dans IdentitySeed
   <tr><td>Administrateur</td><td>200</td></tr>
 </table>
 <p>Le premier cas correspond à un 401 (« qui êtes-vous ? »), le second à un 403 (« vous n'avez pas le droit »). Avec l'authentification par cookie, ASP.NET Core remplace ces codes par des redirections.</p>
+
+<h3>Louer un film</h3>
+<pre>[HttpPost("/Rental/Louer/{movieId:int}")]
+[ValidateAntiForgeryToken]
+public async Task&lt;IActionResult&gt; Louer(int movieId)
+{
+    var userId = _userManager.GetUserId(User)!;
+    var result = await _rentals.RentForUserAsync(movieId, userId);
+    if (result.Success)
+    {
+        TempData["Success"] = "Film loué avec succès.";
+        return RedirectToAction(nameof(MesLocations));
+    }
+    TempData["Error"] = result.Error;
+    return RedirectToAction("Details", "Movie", new { id = movieId });
+}</pre>
+<p>Le client n'est jamais envoyé par le formulaire : il vient du compte connecté. <code>RentalService</code> vérifie que le film existe et qu'il est disponible, passe <code>IsAvailable</code> à <code>false</code>, puis crée la location. Si la location ne peut pas être enregistrée, le film redevient disponible. « Mes locations » ne lit que les locations du client lié au compte.</p>
 
 <h3>Q10. Deux clients louent le même film</h3>
 <ol>
@@ -186,7 +231,60 @@ WHERE [Id] = @p1 <mark>AND [IsAvailable] = @p2</mark>;</pre>
 </table>
 
 <h2>III. Scénario déroulé</h2>
-<p class="todo">À compléter : une capture ou une trace pour chacun des 8 scénarios.</p>
+<p>Le scénario est déroulé sur des bases de test créées avec les migrations du projet. Le client de test est <code>sami@test.com</code>.</p>
+<table>
+  <tr><th>N°</th><th>Scénario</th><th>Résultat observé</th></tr>
+  <tr><td>1</td><td>Anonyme ouvre le catalogue</td><td>200, liste affichée, pas de lien « Mes locations »</td></tr>
+  <tr><td>2</td><td>Anonyme tente <code>/Rental/MesLocations</code></td><td>302 vers la page de connexion</td></tr>
+  <tr><td>3</td><td>Inscription avec ville</td><td>Utilisateur et client créés, rôle Customer</td></tr>
+  <tr><td>4</td><td>Client loue un film disponible</td><td>Location créée, film indisponible</td></tr>
+  <tr><td>5</td><td>Même client loue le même film</td><td>Refus : « Ce film est déjà loué. »</td></tr>
+  <tr><td>6</td><td>Client tente <code>/Genre/Create</code></td><td>302 vers « Accès refusé »</td></tr>
+  <tr><td>7</td><td>Admin crée un genre</td><td>Genre ajouté à la liste</td></tr>
+  <tr><td>8</td><td>Admin ouvre la liste des utilisateurs</td><td>E-mails et villes affichés</td></tr>
+</table>
+
+<h3>1. Un anonyme ouvre le catalogue</h3>
+<figure class="capture"><img src="captures/02-anonyme-catalogue.png" alt="Liste des films pour un visiteur anonyme">
+<figcaption>Le menu propose Inscription et Connexion, mais pas « Mes locations ».</figcaption></figure>
+
+<h3>2. Un anonyme tente /Rental/MesLocations</h3>
+<pre>GET /Rental/MesLocations
+302 vers /Identity/Account/Login?ReturnUrl=%2FRental%2FMesLocations</pre>
+<figure class="capture"><img src="captures/03-anonyme-mes-locations.png" alt="Page de connexion">
+<figcaption>Après la connexion, <code>ReturnUrl</code> ramène l'utilisateur à la page demandée.</figcaption></figure>
+
+<h3>3. Inscription avec ville</h3>
+<figure class="capture"><img src="captures/04-inscription.png" alt="Formulaire d'inscription avec la ville"></figure>
+<pre>Base Identity, AspNetUsers et rôle        Base location, rental.Customers
+Email           City   CustomerId  Rôle       Id   Name            Email
+sami@test.com   Sfax   <mark>4</mark>           Customer   <mark>4</mark>    sami@test.com   sami@test.com</pre>
+<p>Le <code>CustomerId</code> du compte correspond à l'<code>Id</code> du client.</p>
+
+<h3>4. Le client loue un film disponible</h3>
+<pre>POST /Rental/Louer/1
+302 vers /Rental/MesLocations</pre>
+<figure class="capture"><img src="captures/05-location.png" alt="Mes locations avec le film Inception"></figure>
+<figure class="capture"><img src="captures/06-film-loue.png" alt="Catalogue avec le film Inception loué">
+<figcaption>Dans le catalogue, Inception est maintenant « Loué ».</figcaption></figure>
+
+<h3>5. Le même client loue le même film</h3>
+<p>Le bouton « Louer » disparaît quand un film est loué. Pour ce test, la page du film était ouverte dans un second onglet avant la location, donc le bouton y était encore.</p>
+<figure class="capture extrait"><img src="captures/07-deja-loue.png" alt="Message : Ce film est déjà loué">
+<figcaption>Haut de la page : le service refuse la location avec un message métier.</figcaption></figure>
+
+<h3>6. Le client tente /Genre/Create</h3>
+<pre>GET /Genre/Create
+302 vers /Identity/Account/AccessDenied?ReturnUrl=%2FGenre%2FCreate</pre>
+<figure class="capture"><img src="captures/08-acces-refuse.png" alt="Page Accès refusé"></figure>
+
+<h3>7. L'administrateur crée un genre</h3>
+<figure class="capture"><img src="captures/09-genre-cree.png" alt="Liste des genres avec Documentaire">
+<figcaption>Le genre « Documentaire » est ajouté.</figcaption></figure>
+
+<h3>8. L'administrateur ouvre la liste des utilisateurs</h3>
+<figure class="capture"><img src="captures/10-utilisateurs.png" alt="Liste des utilisateurs avec e-mail et ville">
+<figcaption>L'administrateur n'a pas de numéro de client, car il n'a jamais loué de film.</figcaption></figure>
 
 <h2>Ce qui n'a pas marché et comment je l'ai résolu</h2>
 <table>

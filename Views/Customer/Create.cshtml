@@ -6,7 +6,6 @@
 
 <h1 class="h3">Create</h1>
 <h4>Customer</h4>
-<hr />
 
 @* Liste construite dans le contrôleur à partir de ModelState (branche !IsValid) *@
 @if (ViewBag.Errors != null)
@@ -22,8 +21,8 @@
 }
 
 <div class="row">
-    <div class="col-md-4">
-        <form asp-action="Create" method="post">
+    <div class="col-md-6">
+        <form asp-action="Create" method="post" class="form-card">
             <div class="form-group mb-3">
                 <label asp-for="Name" class="control-label"></label>
                 <input asp-for="Name" class="form-control" />
