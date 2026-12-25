@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compte rendu TP4</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm; }
+  body { font: 10.5pt/1.45 "Segoe UI", Arial, sans-serif; color: #1c2430; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; color: #1f3864; }
+  h2 { font-size: 14pt; color: #1f3864; border-bottom: 1px solid #1f3864; padding-bottom: 1mm; margin: 8mm 0 3mm; }
+  h3 { font-size: 11.5pt; color: #1f3864; margin: 5mm 0 1.5mm; }
+  h2, h3 { break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 6mm; }
+  .infos { color: #55606e; margin-bottom: 5mm; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.5pt; }
+  th, td { border: 1px solid #c3cad4; padding: 1.3mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #eaeff7; }
+  tr, figure, pre { break-inside: avoid; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; }
+  pre { background: #f5f7fa; border: 1px solid #d9dfe7; padding: 2.5mm; font: 8.5pt/1.4 Consolas, monospace; white-space: pre-wrap; margin: 1.5mm 0 3mm; }
+  mark { background: #ffe69a; }
+  figure { margin: 3mm 0; }
+  figure img { width: 100%; border: 1px solid #c3cad4; }
+  figure.haut img { aspect-ratio: 1200 / 1130; object-fit: cover; object-position: top; }
+  figcaption { font-size: 9pt; color: #55606e; }
+  .todo { border: 1px dashed #b06a00; color: #7a4a00; padding: 2.5mm; }
+</style>
+</head>
+<body>
+
+<h1>TP4 : Architecture en couches, Repository générique et Identity</h1>
+<p class="infos">Selim Lassoued, Frameworks de développement<br>
+Dépôt Git : https://github.com/selimlassoued/ASP_NET_TP</p>
+
+<h2>I. Architecture, repositories et LINQ</h2>
+
+<p>L'application suit la règle <strong>Controller → Service → Repository → DbContext</strong>. Aucun contrôleur ni service ne référence un <code>DbContext</code>. Le <code>CatalogDbContext</code> du sujet s'appelle ici <code>ApplicationDbContext</code>, nom conservé depuis le TP2.</p>
+
+<h3>Q1. Pourquoi une InvalidOperationException ?</h3>
+<p>Avec un constructeur <code>GenericRepository(DbContext context)</code>, l'application s'arrête au démarrage :</p>
+<pre>System.InvalidOperationException: Unable to resolve service for type
+'Microsoft.EntityFrameworkCore.DbContext' while attempting to activate
+'AspCoreFirstApp.Repositories.GenericRepository`1[AspCoreFirstApp.Models.Genre]'.</pre>
+<p><code>AddDbContext&lt;ApplicationDbContext&gt;()</code> enregistre le type <code>ApplicationDbContext</code>, pas sa classe de base <code>DbContext</code>. De plus, avec deux contextes, rien n'indique au conteneur lequel contient l'entité <code>T</code>.</p>
+<p><strong>Solution retenue :</strong> les deux contextes sont enregistrés comme <code>DbContext</code>. Le repository les reçoit tous et garde celui dont le modèle contient <code>T</code>.</p>
+<pre>public GenericRepository(IEnumerable&lt;DbContext&gt; contexts)
+    : this(contexts.FirstOrDefault(c =&gt; c.Model.FindEntityType(typeof(T)) != null)
+           ?? throw new InvalidOperationException(...))</pre>
+<p><strong>Alternative écartée :</strong> <code>IGenericRepository&lt;T, TContext&gt;</code>. Elle est plus explicite, mais chaque service devrait nommer un <code>DbContext</code>, ce qui casse la séparation des couches. En contrepartie, avec la solution retenue, une entité absente des deux contextes n'est détectée qu'à l'exécution.</p>
+
+<h3>Q2. Où appeler SaveChangesAsync() ?</h3>
+<p>Dans une classe dédiée, <code>UnitOfWork</code>, appelée par le service. Dans le repository, chaque ajout serait enregistré seul, et on ne pourrait plus grouper plusieurs modifications. Dans le service, il faudrait connaître le <code>DbContext</code>. Avec <code>UnitOfWork</code>, le service décide du moment sans dépendre du contexte. Elle a deux méthodes, <code>SaveCatalogAsync()</code> et <code>SaveRentalAsync()</code>, car il y a deux bases.</p>
+
+<h3>Q3. Pourquoi IReviewRepository n'hérite-t-il pas d'IGenericRepository&lt;T&gt; ?</h3>
+<p>Ce contrat est pensé pour EF Core : <code>Update</code> et <code>Remove</code> marquent une entité suivie, écrite plus tard par <code>SaveChanges()</code>. Le driver MongoDB n'a ni <code>DbContext</code> ni suivi : <code>InsertOneAsync</code> écrit immédiatement. Hériter obligerait à écrire des méthodes inutilisables, ce qui viole le principe de substitution de Liskov.</p>
+
+<h3>Requêtes LINQ</h3>
+<p>Les douze requêtes sont écrites en syntaxe méthode dans les services. La page <code>/Linq</code> affiche leurs résultats.</p>
+<figure class="haut">
+  <img src="captures/01-linq.png" alt="Page affichant le résultat des douze requêtes LINQ">
+  <figcaption>Résultats des requêtes 1 à 12 et de l'historique d'un client (I.6).</figcaption>
+</figure>
+
+<h3>SQL de la requête n° 4 (films disponibles d'un genre, triés et paginés)</h3>
+<pre>DECLARE @genreId uniqueIdentifier = '84ca0bcd-082c-49cb-aa77-ea2f1f5f8285';
+DECLARE @p int = 0;
+DECLARE @p2 int = 2;
+
+SELECT [m0].[Id], [m0].[GenreId], [m0].[IsAvailable], [m0].[Name], [g].[Id], [g].[Name]
+FROM (
+    SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name]
+    FROM [Movies] AS [m]
+    WHERE [m].[IsAvailable] = CAST(1 AS bit) AND [m].[GenreId] = @genreId
+    ORDER BY [m].[Name], [m].[Id]
+    <mark>OFFSET @p ROWS FETCH NEXT @p2 ROWS ONLY</mark>
+) AS [m0]
+INNER JOIN [Genres] AS [g] ON [m0].[GenreId] = [g].[Id]
+ORDER BY [m0].[Name], [m0].[Id]</pre>
+<p>La ligne surlignée est la pagination : <code>Skip</code> donne <code>OFFSET</code> et <code>Take</code> donne <code>FETCH NEXT</code>.</p>
+
+<h3>La même requête avec ToList() placé trop tôt</h3>
+<pre>SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name], [g].[Id], [g].[Name]
+FROM [Movies] AS [m]
+INNER JOIN [Genres] AS [g] ON [m].[GenreId] = [g].[Id]</pre>
+<table>
+  <tr><th></th><th>ToList() à la fin (exécution différée)</th><th>ToList() trop tôt (exécution immédiate)</th></tr>
+  <tr><td>Filtre, tri, pagination</td><td>Dans le SQL</td><td>En mémoire, dans l'application</td></tr>
+  <tr><td>Lignes lues (7 films en base)</td><td>2</td><td>7</td></tr>
+</table>
+<p>Tant qu'on manipule un <code>IQueryable</code>, EF construit la requête sans l'exécuter. <code>ToList()</code> l'envoie : tout ce qui suit s'applique à une liste en mémoire, après lecture de toute la table.</p>
+
+<h3>Q4. Un service qui traverse deux contextes</h3>
+<p>Un <code>join</code> LINQ est traduit par un seul contexte, qui n'a qu'un modèle et qu'une connexion. <code>RentalDbContext</code> ne connaît pas <code>Movie</code>. <code>GetRentalHistoryAsync</code> procède donc en deux requêtes :</p>
+<ol>
+  <li>lire les locations du client dans la base des locations ;</li>
+  <li>lire en une fois les titres nécessaires dans le catalogue, avec <code>ids.Contains(m.Id)</code>, puis les associer en mémoire avec un dictionnaire.</li>
+</ol>
+<p>Le risque évité est le <strong>N+1</strong> : chercher chaque titre dans une boucle donnerait 101 requêtes pour 100 locations, au lieu de 2.</p>
+
+<h3>Q5. MovieService en singleton</h3>
+<p>En développement, l'application refuse de démarrer :</p>
+<pre>System.InvalidOperationException: Cannot consume scoped service
+'AspCoreFirstApp.Repositories.IMovieRepository' from singleton
+'AspCoreFirstApp.Services.IMovieService'.</pre>
+<p>C'est une <strong>captive dependency</strong> : le singleton vit autant que l'application et garde le service scoped reçu à sa création. Un même <code>DbContext</code> serait alors partagé par toutes les requêtes HTTP.</p>
+<p>En environnement Production, cette vérification est désactivée et l'application démarre. Sur quatre essais de 40 requêtes simultanées vers <code>/Movie</code>, entre 1 et 38 ont échoué avec une erreur 500. Ce nombre change à chaque essai, car il dépend du moment où les requêtes se croisent :</p>
+<pre>System.InvalidOperationException: A second operation was started on this context
+instance before a previous operation completed.</pre>
+
+<h2>II. Identity : utilisateurs, rôles et autorisation</h2>
+<p class="todo">À compléter pendant la partie II : Q6 à Q11, tables AspNet* et colonne City.</p>
+
+<h2>III. Scénario déroulé</h2>
+<p class="todo">À compléter : une capture ou une trace pour chacun des 8 scénarios.</p>
+
+<h2>Ce qui n'a pas marché et comment je l'ai résolu</h2>
+<table>
+  <tr><th>Problème</th><th>Cause</th><th>Solution</th></tr>
+  <tr><td>L'application ne démarre pas avec le repository générique</td><td><code>DbContext</code> n'est pas enregistré, et il y a deux contextes</td><td>Le repository choisit le contexte qui contient l'entité (Q1)</td></tr>
+  <tr><td>La vue <code>/Linq</code> ne compile pas (erreur RZ3906)</td><td>Une variable nommée <code>page</code> : Razor lit <code>@page</code> comme une directive</td><td>Variable renommée <code>available</code></td></tr>
+</table>
+
+</body>
+</html>

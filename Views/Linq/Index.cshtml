@@ -1,0 +1,135 @@
+@model LinqDemoViewModel
+
+@{
+    ViewData["Title"] = "Requêtes LINQ";
+    var available = Model.AvailablePage;
+}
+
+@functions {
+    static string Names(IEnumerable<Movie> movies)
+    {
+        var text = string.Join(", ", movies.Select(m => $"{m.Name} ({m.Genre?.Name})"));
+        return text == "" ? "aucun" : text;
+    }
+}
+
+<h1 class="h3">Requêtes LINQ du TP4</h1>
+
+<form method="get" class="row g-2 align-items-end mb-4">
+    <div class="col-md-3">
+        <label class="form-label" for="genreId">Genre</label>
+        <select name="genreId" id="genreId" asp-items="Model.Genres" class="form-select"></select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="keyword">Mot-clé</label>
+        <input name="keyword" id="keyword" value="@Model.Keyword" class="form-control" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="customerId">Client</label>
+        <select name="customerId" id="customerId" asp-items="Model.Customers" class="form-select"></select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="sort">Tri (n° 4)</label>
+        <select name="sort" id="sort" class="form-select">
+            <option value="">Nom A-Z</option>
+            <option value="name_desc" selected="@(Model.Sort == "name_desc")">Nom Z-A</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <div class="form-check">
+            <input type="checkbox" name="onlyAvailable" value="true" id="onlyAvailable"
+                   class="form-check-input" checked="@Model.OnlyAvailable" />
+            <label for="onlyAvailable" class="form-check-label">Disponibles</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Exécuter</button>
+    </div>
+</form>
+
+<table class="table align-middle">
+    <thead><tr><th>N°</th><th>Requête</th><th>Résultat</th></tr></thead>
+    <tbody>
+        <tr><td>1</td><td>Films du genre « @Model.GenreName »</td><td>@Names(Model.ByGenreName)</td></tr>
+        <tr><td>2</td><td>Tous les films, par nom puis par genre</td><td>@Names(Model.Ordered)</td></tr>
+        <tr><td>3</td><td>Films par GenreId</td><td>@Names(Model.ByGenreId)</td></tr>
+        <tr>
+            <td>4</td>
+            <td>Films disponibles du genre, triés et paginés</td>
+            <td>
+                @Names(available)<br />
+                <small class="text-muted">Page @available.PageIndex / @Math.Max(1, available.TotalPages)</small>
+                @if (available.HasPreviousPage)
+                {
+                    <a asp-action="Index" asp-route-genreId="@Model.GenreId" asp-route-sort="@Model.Sort"
+                       asp-route-customerId="@Model.CustomerId" asp-route-page="@(available.PageIndex - 1)">Précédent</a>
+                }
+                @if (available.HasNextPage)
+                {
+                    <a asp-action="Index" asp-route-genreId="@Model.GenreId" asp-route-sort="@Model.Sort"
+                       asp-route-customerId="@Model.CustomerId" asp-route-page="@(available.PageIndex + 1)">Suivant</a>
+                }
+            </td>
+        </tr>
+        <tr>
+            <td>5</td>
+            <td>Projection en MovieListItemVm</td>
+            <td>
+                @foreach (var m in Model.MovieList)
+                {
+                    <div>@m.Name, @m.GenreName, @(m.IsAvailable ? "disponible" : "loué")</div>
+                }
+            </td>
+        </tr>
+        <tr>
+            <td>6</td>
+            <td>Nombre de films par genre</td>
+            <td>
+                @foreach (var g in Model.CountByGenre)
+                {
+                    <div>@g.GenreName : @g.MovieCount</div>
+                }
+            </td>
+        </tr>
+        <tr><td>7</td><td>Recherche avec filtres optionnels</td><td>@Names(Model.SearchResults)</td></tr>
+        <tr><td>8</td><td>Peut-on supprimer « @Model.GenreName » ?</td><td>@(Model.CanDeleteGenre ? "Oui" : "Non, il contient des films")</td></tr>
+        <tr>
+            <td>9</td>
+            <td>Les 3 dernières locations du client</td>
+            <td>
+                @foreach (var r in Model.LastRentals)
+                {
+                    <div>@r.MovieTitle, le @r.RentedAt.ToLocalTime().ToString("g")</div>
+                }
+                @if (Model.LastRentals.Count == 0) { <span>aucune</span> }
+            </td>
+        </tr>
+        <tr>
+            <td>10</td>
+            <td>Films les plus loués</td>
+            <td>
+                @foreach (var m in Model.MostRented)
+                {
+                    <div>@m.MovieTitle : @m.RentalCount</div>
+                }
+            </td>
+        </tr>
+        <tr><td>11</td><td>Films jamais loués</td><td>@Names(Model.NeverRented)</td></tr>
+        <tr><td>12</td><td>Moyenne de locations par client</td><td>@Model.AverageRentals.ToString("0.00")</td></tr>
+        <tr>
+            <td>I.6</td>
+            <td>Historique complet du client (deux bases)</td>
+            <td>
+                @foreach (var r in Model.History)
+                {
+                    <div>@r.MovieTitle, le @r.RentedAt.ToLocalTime().ToString("g")</div>
+                }
+                @if (Model.History.Count == 0) { <span>aucune</span> }
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<h2 class="h5 mt-4">SQL de la requête n° 4 : @Model.Sql.DeferredRowsRead ligne(s) lue(s)</h2>
+<pre class="bg-light border p-3"><code>@Model.Sql.DeferredSql</code></pre>
+
+<h2 class="h5">Même requête avec ToList() trop tôt : @Model.Sql.EarlyRowsRead ligne(s) lue(s)</h2>
+<pre class="bg-light border p-3"><code>@Model.Sql.EarlySql</code></pre>

@@ -1,41 +1,24 @@
-using AspCoreFirstApp.Data;
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 
 namespace AspCoreFirstApp.Controllers;
 
-// Liste des locations. Les écritures sur les deux bases passent par RentalService.
 public class RentalController : Controller
 {
-    private readonly ApplicationDbContext _catalog;
-    private readonly RentalDbContext _rental;
-    private readonly RentalService _rentalService;
+    private readonly IRentalService _rentals;
+    private readonly IMovieService _movies;
+    private readonly ICustomerService _customers;
 
-    public RentalController(ApplicationDbContext catalog, RentalDbContext rental, RentalService rentalService)
+    public RentalController(IRentalService rentals, IMovieService movies, ICustomerService customers)
     {
-        _catalog = catalog;
-        _rental = rental;
-        _rentalService = rentalService;
+        _rentals = rentals;
+        _movies = movies;
+        _customers = customers;
     }
 
-    public async Task<IActionResult> Index()
-    {
-        var rentals = await _rental.Rentals.AsNoTracking()
-                                   .Include(r => r.Customer)
-                                   .OrderByDescending(r => r.RentedAt)
-                                   .ToListAsync();
-
-        // Pas de Include(r => r.Movie) possible : Movie n'appartient pas à ce contexte.
-        // On récupère les titres dans le catalogue puis on "joint" en mémoire.
-        var movieIds = rentals.Select(r => r.MovieId).Distinct().ToList();
-        ViewBag.MovieNames = await _catalog.Movies.AsNoTracking()
-                                           .Where(m => movieIds.Contains(m.Id))
-                                           .ToDictionaryAsync(m => m.Id, m => m.Name);
-        return View(rentals);
-    }
+    public async Task<IActionResult> Index() => View(await _rentals.GetAllAsync());
 
     public async Task<IActionResult> Create()
     {
@@ -49,7 +32,7 @@ public class RentalController : Controller
     {
         if (ModelState.IsValid)
         {
-            var result = await _rentalService.RentAsync(rental.MovieId, rental.CustomerId);
+            var result = await _rentals.RentAsync(rental.MovieId, rental.CustomerId);
             if (result.Success)
                 return RedirectToAction(nameof(Index));
 
@@ -64,7 +47,7 @@ public class RentalController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Return(int id)
     {
-        var result = await _rentalService.ReturnAsync(id);
+        var result = await _rentals.ReturnAsync(id);
         if (!result.Success)
             TempData["Error"] = result.Error;
 
@@ -73,13 +56,9 @@ public class RentalController : Controller
 
     private async Task PopulateListsAsync(int? movieId = null, int? customerId = null)
     {
-        var movies = await _catalog.Movies.AsNoTracking()
-                                   .Where(m => m.IsAvailable)
-                                   .OrderBy(m => m.Name).ToListAsync();
-        var customers = await _rental.Customers.AsNoTracking()
-                                     .OrderBy(c => c.Name).ToListAsync();
-
-        ViewBag.MovieId = new SelectList(movies, nameof(Movie.Id), nameof(Movie.Name), movieId);
-        ViewBag.CustomerId = new SelectList(customers, nameof(Customer.Id), nameof(Customer.Name), customerId);
+        ViewBag.MovieId = new SelectList(await _movies.GetAvailableAsync(),
+            nameof(Movie.Id), nameof(Movie.Name), movieId);
+        ViewBag.CustomerId = new SelectList(await _customers.GetAllAsync(),
+            nameof(Customer.Id), nameof(Customer.Name), customerId);
     }
 }

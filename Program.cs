@@ -1,4 +1,5 @@
 using AspCoreFirstApp.Data;
+using AspCoreFirstApp.Repositories;
 using AspCoreFirstApp.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,9 +20,21 @@ builder.Services.AddDbContext<RentalDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection2")));
 
 builder.Services.Configure<MongoDbSettings>(builder.Configuration.GetSection("MongoDb"));
-builder.Services.AddSingleton<ReviewService>();
 
-builder.Services.AddScoped<RentalService>();
+// Repositories. GenericRepository<T> reçoit les deux contextes et choisit celui qui contient T.
+builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<RentalDbContext>());
+builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+builder.Services.AddScoped<IMovieRepository, MovieRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddSingleton<IReviewRepository, ReviewRepository>();
+
+// Services
+builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IGenreService, GenreService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IRentalService, RentalService>();
+builder.Services.AddScoped<IReviewService, ReviewService>();
 
 var app = builder.Build();
 
